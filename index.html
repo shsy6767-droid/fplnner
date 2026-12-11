@@ -4,65 +4,266 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SkyRoute | 100% Free Flight Planner</title>
-  <script src="https://tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://unpkg.com" />
-  <script src="https://unpkg.com"></script>
-  <link href="https://googleapis.com" rel="stylesheet">
   <style>
-    body { font-family: 'Inter', sans-serif; background-color: #090d16; color: #e2e8f0; }
-    .mono { font-family: 'JetBrains Mono', monospace; }
-    #map { height: 100%; width: 100%; z-index: 1; }
-    .leaflet-container { background: #090d16 !important; }
-    input[type=range] { accent-color: #38bdf8; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #090d16;
+      color: #e2e8f0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .mono { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+
+    /* TOP NAVBAR */
+    header {
+      height: 58px;
+      background: #0f172a;
+      border-bottom: 1px solid #1e293b;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo-box {
+      width: 34px; height: 34px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      display: flex; align-items: center; justify-content: center;
+      color: #090d16;
+    }
+    .logo-box svg { width: 20px; height: 20px; }
+    .brand-title { font-size: 20px; font-weight: 800; color: #fff; letter-spacing: -0.5px; }
+    .brand-title span { color: #38bdf8; }
+    .free-pill {
+      font-size: 11px; font-weight: 700;
+      color: #34d399; background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      padding: 3px 10px; border-radius: 999px;
+    }
+    .nav-right { display: flex; align-items: center; gap: 12px; }
+    .callsign-badge { font-size: 12px; color: #94a3b8; }
+    .btn-primary {
+      background: #38bdf8; color: #090d16;
+      border: none; border-radius: 8px;
+      padding: 8px 14px; font-size: 12px; font-weight: 700;
+      cursor: pointer; transition: 0.15s;
+    }
+    .btn-primary:hover { background: #7dd3fc; }
+    .btn-logged-in { background: #10b981; color: #090d16; }
+
+    /* MAIN LAYOUT */
+    .workspace {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+    aside {
+      width: 420px;
+      max-width: 100%;
+      background: #0f172a;
+      border-right: 1px solid #1e293b;
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .card {
+      background: #090d16;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card-header { display: flex; justify-content: space-between; align-items: center; }
+    .card-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #38bdf8; }
+    .card-title.green { color: #34d399; }
+    .card-title.amber { color: #fbbf24; }
+    .swap-btn { background: none; border: none; color: #94a3b8; font-size: 12px; cursor: pointer; }
+    .swap-btn:hover { color: #fff; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+    label { display: block; font-size: 10px; font-weight: 600; color: #94a3b8; margin-bottom: 5px; text-transform: uppercase; }
+    select, input[type="text"], input[type="email"], input[type="password"] {
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #fff;
+      padding: 9px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+    }
+    select:focus, input:focus { border-color: #38bdf8; }
+
+    /* SLIDERS */
+    .slider-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+    input[type="range"] { width: 100%; accent-color: #38bdf8; cursor: pointer; }
+
+    /* V-SPEEDS & STATS */
+    .vspeed-box {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 10px 6px;
+      text-align: center;
+    }
+    .vspeed-label { font-size: 10px; color: #94a3b8; margin-bottom: 3px; }
+    .vspeed-val { font-size: 17px; font-weight: 800; color: #38bdf8; }
+    .vspeed-val.green { color: #34d399; }
+    .vspeed-val.amber { color: #fbbf24; }
+
+    .stat-pill {
+      background: #0f172a;
+      padding: 9px 11px;
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+    .stat-pill span:first-child { color: #94a3b8; }
+    .stat-pill span:last-child { font-weight: 700; color: #fff; }
+
+    .btn-export-primary {
+      background: #38bdf8; color: #090d16; border: none;
+      padding: 12px; border-radius: 10px; font-weight: 800; font-size: 12px;
+      cursor: pointer; transition: 0.15s;
+    }
+    .btn-export-primary:hover { background: #7dd3fc; }
+    .btn-export-sec {
+      background: #1e293b; color: #fff; border: 1px solid #334155;
+      padding: 12px; border-radius: 10px; font-weight: 800; font-size: 12px;
+      cursor: pointer; transition: 0.15s;
+    }
+    .btn-export-sec:hover { background: #334155; }
+
+    /* RIGHT INTERACTIVE MAP */
+    main {
+      flex: 1;
+      position: relative;
+      background: radial-gradient(circle at center, #0f172a 0%, #060911 100%);
+      overflow: hidden;
+    }
+    canvas#radarMap {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    canvas#radarMap:active { cursor: grabbing; }
+
+    .hud-overlay {
+      position: absolute;
+      top: 18px; left: 18px;
+      background: rgba(9, 13, 22, 0.92);
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 14px 18px;
+      min-width: 310px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+      pointer-events: none;
+    }
+    .hud-top { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+    .hud-sub { font-size: 10px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; }
+    .hud-route { font-size: 16px; font-weight: 800; color: #fff; margin-top: 2px; }
+    .hud-alt { font-size: 15px; font-weight: 800; color: #38bdf8; }
+    .hud-metar {
+      margin-top: 10px; padding-top: 10px;
+      border-top: 1px solid #1e293b;
+      font-size: 11px; color: #34d399;
+    }
+    .map-hint {
+      position: absolute; bottom: 16px; right: 16px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #1e293b;
+      padding: 6px 12px; border-radius: 8px;
+      font-size: 11px; color: #94a3b8;
+    }
+
+    /* MODAL */
+    .modal-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.8);
+      display: none; align-items: center; justify-content: center;
+      z-index: 100; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: #0f172a; border: 1px solid #334155;
+      border-radius: 16px; max-width: 400px; width: 100%;
+      padding: 24px; display: flex; flex-direction: column; gap: 16px;
+    }
+    .skip-link {
+      background: none; border: none; color: #94a3b8;
+      font-size: 12px; text-decoration: underline; cursor: pointer;
+    }
+    .skip-link:hover { color: #38bdf8; }
+
+    @media (max-width: 850px) {
+      body { overflow: auto; height: auto; }
+      .workspace { flex-direction: column; }
+      aside { width: 100%; border-right: none; border-bottom: 1px solid #1e293b; }
+      main { height: 420px; }
+      .free-pill, .callsign-badge { display: none; }
+    }
   </style>
 </head>
-<body class="h-screen flex flex-col overflow-hidden">
+<body>
 
   <!-- TOP NAVBAR -->
-  <header class="h-14 bg-slate-900/90 border-b border-slate-800 px-5 flex items-center justify-between z-20">
-    <div class="flex items-center gap-3">
-      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center font-extrabold text-slate-950 shadow-lg shadow-sky-500/20">
-        <svg xmlns="http://w3.org" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
+  <header>
+    <div class="brand">
+      <div class="logo-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>
+        </svg>
       </div>
-      <span class="font-extrabold tracking-tight text-xl text-white">Sky<span class="text-sky-400">Route</span></span>
-      <span class="hidden sm:inline-block text-[11px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-bold tracking-wide">100% FREE • NO PAYWALLS</span>
+      <div class="brand-title">Sky<span>Route</span></div>
+      <span class="free-pill">100% FREE • NO PAYWALLS</span>
     </div>
 
-    <div class="flex items-center gap-3">
-      <span id="pilotBadge" class="text-xs mono text-slate-400 hidden sm:inline">CALLSIGN: GUEST01</span>
-      <button onclick="toggleAuthModal()" id="authBtn" class="text-xs font-bold bg-sky-500 hover:bg-sky-400 text-slate-950 px-3.5 py-1.5 rounded-lg transition">
-        Pilot Sign Up / Log In
-      </button>
+    <div class="nav-right">
+      <span id="pilotBadge" class="callsign-badge mono">CALLSIGN: GUEST01</span>
+      <button onclick="toggleAuthModal()" id="authBtn" class="btn-primary">Pilot Sign Up / Log In</button>
     </div>
   </header>
 
   <!-- MAIN WORKSPACE -->
-  <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+  <div class="workspace">
 
     <!-- LEFT INTERACTIVE CONTROL DECK -->
-    <aside class="w-full lg:w-[430px] bg-slate-900/70 border-r border-slate-800 overflow-y-auto p-5 space-y-5 z-10">
+    <aside>
 
-      <!-- Route Selection -->
-      <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-3">
-        <div class="flex justify-between items-center">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400">1. Route & Aircraft</h2>
-          <button onclick="swapAirports()" class="text-xs text-slate-400 hover:text-white transition">⇄ Swap</button>
+      <!-- 1. ROUTE & AIRCRAFT -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">1. Route & Aircraft</span>
+          <button onclick="swapAirports()" class="swap-btn">⇄ Swap</button>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid-2">
           <div>
-            <label class="text-[11px] text-slate-400 block mb-1">DEPARTURE (ICAO)</label>
-            <select id="depSelect" onchange="calculateFlight()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm mono font-bold text-white focus:border-sky-400 outline-none"></select>
+            <label>Departure (ICAO)</label>
+            <select id="depSelect" class="mono" onchange="onAirportChange()"></select>
           </div>
           <div>
-            <label class="text-[11px] text-slate-400 block mb-1">ARRIVAL (ICAO)</label>
-            <select id="arrSelect" onchange="calculateFlight()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm mono font-bold text-white focus:border-sky-400 outline-none"></select>
+            <label>Arrival (ICAO)</label>
+            <select id="arrSelect" class="mono" onchange="onAirportChange()"></select>
           </div>
         </div>
 
         <div>
-          <label class="text-[11px] text-slate-400 block mb-1">AIRCRAFT TYPE</label>
-          <select id="acSelect" onchange="calculateFlight()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm font-semibold text-white focus:border-sky-400 outline-none">
+          <label>Aircraft Type</label>
+          <select id="acSelect" onchange="calculateFlight()">
             <option value="A320">Airbus A320neo (Short/Medium Haul)</option>
             <option value="B738">Boeing 737-800 (Short/Medium Haul)</option>
             <option value="B77W">Boeing 777-300ER (Long Haul Heavy)</option>
@@ -72,173 +273,150 @@
         </div>
       </div>
 
-      <!-- Free Runway & Alternate Overrides -->
-      <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-3">
-        <div class="flex justify-between items-center">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400">2. Runways & Alternate</h2>
-          <span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">FREE FOREVER</span>
+      <!-- 2. FREE RUNWAY & ALTERNATE OVERRIDES -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title green">2. Runways & Alternate</span>
+          <span class="free-pill" style="font-size: 9px; padding: 2px 7px;">UNLOCKED</span>
         </div>
 
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid-3">
           <div>
-            <label class="text-[11px] text-slate-400 block mb-1">DEP RWY</label>
-            <select id="depRwy" onchange="calculateFlight()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs mono text-white"></select>
+            <label>Dep Rwy</label>
+            <select id="depRwy" class="mono" onchange="calculateFlight()"></select>
           </div>
           <div>
-            <label class="text-[11px] text-slate-400 block mb-1">ARR RWY</label>
-            <select id="arrRwy" onchange="calculateFlight()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs mono text-white"></select>
+            <label>Arr Rwy</label>
+            <select id="arrRwy" class="mono" onchange="calculateFlight()"></select>
           </div>
           <div>
-            <label class="text-[11px] text-slate-400 block mb-1">ALTERNATE</label>
-            <select id="altSelect" onchange="calculateFlight()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs mono text-white"></select>
+            <label>Alternate</label>
+            <select id="altSelect" class="mono" onchange="calculateFlight()"></select>
           </div>
         </div>
       </div>
 
-      <!-- Interactive Payload & Fuel Sliders -->
-      <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-3">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400">3. Live Payload & Fuel</h2>
+      <!-- 3. PAYLOAD & FUEL SLIDERS -->
+      <div class="card">
+        <span class="card-title">3. Live Payload & Fuel</span>
 
         <div>
-          <div class="flex justify-between text-xs mb-1">
-            <span class="text-slate-400">Passenger Load</span>
-            <span id="paxLabel" class="mono font-bold text-white">148 PAX</span>
+          <div class="slider-row">
+            <span style="color:#94a3b8;">Passenger Load</span>
+            <span id="paxLabel" class="mono" style="font-weight:700;">144 PAX</span>
           </div>
-          <input type="range" id="paxSlider" min="0" max="100" value="80" oninput="calculateFlight()" class="w-full cursor-pointer">
+          <input type="range" id="paxSlider" min="0" max="100" value="80" oninput="calculateFlight()">
         </div>
 
         <div>
-          <div class="flex justify-between text-xs mb-1">
-            <span class="text-slate-400">Cargo Weight</span>
-            <span id="cargoLabel" class="mono font-bold text-white">4,200 kg</span>
+          <div class="slider-row">
+            <span style="color:#94a3b8;">Cargo Weight</span>
+            <span id="cargoLabel" class="mono" style="font-weight:700;">4,000 kg</span>
           </div>
-          <input type="range" id="cargoSlider" min="0" max="100" value="50" oninput="calculateFlight()" class="w-full cursor-pointer">
+          <input type="range" id="cargoSlider" min="0" max="100" value="50" oninput="calculateFlight()">
         </div>
 
         <div>
-          <div class="flex justify-between text-xs mb-1">
-            <span class="text-slate-400">Extra Contingency Fuel</span>
-            <span id="extraFuelLabel" class="mono font-bold text-white">+1,200 kg</span>
+          <div class="slider-row">
+            <span style="color:#94a3b8;">Extra Contingency Fuel</span>
+            <span id="extraFuelLabel" class="mono" style="font-weight:700;">+1,200 kg</span>
           </div>
-          <input type="range" id="fuelSlider" min="0" max="10000" step="200" value="1200" oninput="calculateFlight()" class="w-full cursor-pointer">
+          <input type="range" id="fuelSlider" min="0" max="10000" step="200" value="1200" oninput="calculateFlight()">
         </div>
       </div>
 
-      <!-- Live V-Speeds & Performance Readout -->
-      <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-3">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400">4. Takeoff V-Speeds & Dispatch</h2>
+      <!-- 4. V-SPEEDS & DISPATCH -->
+      <div class="card">
+        <span class="card-title amber">4. Takeoff V-Speeds & Dispatch</span>
 
-        <div class="grid grid-cols-3 gap-2 text-center">
-          <div class="bg-slate-900 border border-slate-800 rounded-lg p-2">
-            <div class="text-[10px] text-slate-400">V1 (DECISION)</div>
-            <div id="v1Val" class="text-lg font-extrabold mono text-sky-400">138 kt</div>
+        <div class="grid-3">
+          <div class="vspeed-box">
+            <div class="vspeed-label">V1 (DECISION)</div>
+            <div id="v1Val" class="vspeed-val mono">138 kt</div>
           </div>
-          <div class="bg-slate-900 border border-slate-800 rounded-lg p-2">
-            <div class="text-[10px] text-slate-400">VR (ROTATE)</div>
-            <div id="vrVal" class="text-lg font-extrabold mono text-emerald-400">142 kt</div>
+          <div class="vspeed-box">
+            <div class="vspeed-label">VR (ROTATE)</div>
+            <div id="vrVal" class="vspeed-val green mono">142 kt</div>
           </div>
-          <div class="bg-slate-900 border border-slate-800 rounded-lg p-2">
-            <div class="text-[10px] text-slate-400">V2 (SAFETY)</div>
-            <div id="v2Val" class="text-lg font-extrabold mono text-amber-400">149 kt</div>
+          <div class="vspeed-box">
+            <div class="vspeed-label">V2 (SAFETY)</div>
+            <div id="v2Val" class="vspeed-val amber mono">149 kt</div>
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-2 text-xs pt-1">
-          <div class="bg-slate-900/80 p-2.5 rounded-lg flex justify-between">
-            <span class="text-slate-400">Distance:</span>
-            <span id="distVal" class="mono font-bold text-white">0 nm</span>
-          </div>
-          <div class="bg-slate-900/80 p-2.5 rounded-lg flex justify-between">
-            <span class="text-slate-400">Est. Time:</span>
-            <span id="timeVal" class="mono font-bold text-white">0h 00m</span>
-          </div>
-          <div class="bg-slate-900/80 p-2.5 rounded-lg flex justify-between">
-            <span class="text-slate-400">Block Fuel:</span>
-            <span id="fuelVal" class="mono font-bold text-sky-400">0 kg</span>
-          </div>
-          <div class="bg-slate-900/80 p-2.5 rounded-lg flex justify-between">
-            <span class="text-slate-400">TOW:</span>
-            <span id="towVal" class="mono font-bold text-white">0 kg</span>
-          </div>
+        <div class="grid-2">
+          <div class="stat-pill"><span>Distance:</span><span id="distVal" class="mono">0 nm</span></div>
+          <div class="stat-pill"><span>Est. Time:</span><span id="timeVal" class="mono">0h 00m</span></div>
+          <div class="stat-pill"><span>Block Fuel:</span><span id="fuelVal" class="mono" style="color:#38bdf8;">0 kg</span></div>
+          <div class="stat-pill"><span>TOW:</span><span id="towVal" class="mono">0 kg</span></div>
         </div>
       </div>
 
-      <!-- Sim Export Buttons -->
-      <div class="grid grid-cols-2 gap-3 pb-4">
-        <button onclick="exportPLN()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs py-3 rounded-xl transition shadow-lg shadow-sky-500/10">
-          ⬇ Export MSFS (.PLN)
-        </button>
-        <button onclick="exportFMS()" class="bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 font-bold text-xs py-3 rounded-xl transition">
-          ⬇ Export X-Plane (.FMS)
-        </button>
+      <!-- EXPORT BUTTONS -->
+      <div class="grid-2">
+        <button onclick="exportPLN()" class="btn-export-primary">⬇ Export MSFS (.PLN)</button>
+        <button onclick="exportFMS()" class="btn-export-sec">⬇ Export X-Plane (.FMS)</button>
       </div>
 
     </aside>
 
-    <!-- RIGHT INTERACTIVE MAP & HUD OVERLAY -->
-    <main class="flex-1 relative">
-      <div id="map"></div>
+    <!-- RIGHT INTERACTIVE NAVIGATION MAP -->
+    <main>
+      <canvas id="radarMap"></canvas>
 
-      <!-- Floating Live Route HUD -->
-      <div class="absolute top-4 left-4 right-4 sm:right-auto bg-slate-950/90 backdrop-blur-md border border-slate-800 rounded-xl p-3.5 z-10 shadow-2xl max-w-md">
-        <div class="flex items-center justify-between gap-4">
+      <div class="hud-overlay">
+        <div class="hud-top">
           <div>
-            <div class="text-[10px] uppercase tracking-wider text-slate-400">SKYROUTE DISPATCH</div>
-            <div id="hudRoute" class="text-base font-extrabold mono text-white">EGCC ➔ KJFK</div>
+            <div class="hud-sub">SKYROUTE LIVE DISPATCH</div>
+            <div id="hudRoute" class="hud-route mono">EGCC ➔ KJFK</div>
           </div>
-          <div class="text-right">
-            <div class="text-[10px] uppercase tracking-wider text-slate-400">CRUISE ALT</div>
-            <div id="hudAlt" class="text-sm font-bold mono text-sky-400">FL360</div>
+          <div style="text-align:right;">
+            <div class="hud-sub">CRUISE</div>
+            <div id="hudAlt" class="hud-alt mono">FL360</div>
           </div>
         </div>
-        <div id="hudMetar" class="mt-2 pt-2 border-t border-slate-800 text-[11px] mono text-emerald-400 truncate">
-          METAR: EGCC 111620Z 24014KT 9999 FEW035 09/04 Q1018
-        </div>
+        <div id="hudMetar" class="hud-metar mono">METAR: EGCC 111620Z 24014KT 9999 FEW035 09/04 Q1018</div>
       </div>
+
+      <div class="map-hint mono">Drag to pan • Scroll to zoom • Click airports</div>
     </main>
 
   </div>
 
   <!-- SIGN UP / LOG IN MODAL -->
-  <div id="authModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-5 shadow-2xl">
-      <div class="flex justify-between items-start">
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start;">
         <div>
-          <h3 class="text-xl font-extrabold text-white">Join Sky<span class="text-sky-400">Route</span></h3>
-          <p class="text-xs text-slate-400 mt-1">Optional! Save your callsign & home base—everything stays 100% free.</p>
+          <h3 style="font-size:20px; font-weight:800; color:#fff;">Join Sky<span style="color:#38bdf8;">Route</span></h3>
+          <p style="font-size:12px; color:#94a3b8; margin-top:4px;">Optional! Save your callsign—everything stays 100% free.</p>
         </div>
-        <button onclick="toggleAuthModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+        <button onclick="toggleAuthModal()" style="background:none; border:none; color:#94a3b8; font-size:18px; cursor:pointer;">✕</button>
       </div>
 
-      <form onsubmit="handleSignUp(event)" class="space-y-3">
+      <form onsubmit="handleSignUp(event)" style="display:flex; flex-direction:column; gap:12px;">
         <div>
-          <label class="text-xs text-slate-300 block mb-1">Pilot Callsign / Username</label>
-          <input type="text" id="inputCallsign" required placeholder="e.g. BAW420 or SkyKing" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-sky-400">
+          <label>Pilot Callsign / Username</label>
+          <input type="text" id="inputCallsign" required placeholder="e.g. BAW420 or SkyKing">
         </div>
         <div>
-          <label class="text-xs text-slate-300 block mb-1">Email Address</label>
-          <input type="email" id="inputEmail" required placeholder="pilot@skyroute.app" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-sky-400">
+          <label>Email Address</label>
+          <input type="email" id="inputEmail" required placeholder="pilot@skyroute.app">
         </div>
         <div>
-          <label class="text-xs text-slate-300 block mb-1">Password</label>
-          <input type="password" required placeholder="••••••••" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-sky-400">
+          <label>Password</label>
+          <input type="password" required placeholder="••••••••">
         </div>
-
-        <button type="submit" class="w-full bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm py-2.5 rounded-xl transition mt-2">
-          Create Free Pilot Profile
-        </button>
+        <button type="submit" class="btn-export-primary" style="margin-top:4px;">Create Free Pilot Profile</button>
       </form>
 
-      <div class="text-center">
-        <button onclick="toggleAuthModal()" class="text-xs text-slate-400 hover:text-sky-400 underline">
-          Skip & continue as Guest (No features locked)
-        </button>
+      <div style="text-align:center;">
+        <button onclick="toggleAuthModal()" class="skip-link">Skip & continue as Guest (No features locked)</button>
       </div>
     </div>
   </div>
 
   <script>
-    // 1. AIRPORT DATABASE
     const AIRPORTS = {
       EGCC: { name: "Manchester Intl", lat: 53.3537, lon: -2.2750, rwys: ["23R", "23L", "05L", "05R"], metar: "EGCC 111620Z 24014KT 9999 FEW035 09/04 Q1018" },
       EGLL: { name: "London Heathrow", lat: 51.4700, lon: -0.4543, rwys: ["27L", "27R", "09L", "09R"], metar: "EGLL 111620Z 25012KT 9999 SCT040 10/05 Q1020" },
@@ -250,7 +428,6 @@
       EDDF: { name: "Frankfurt Main", lat: 50.0379, lon: 8.5622, rwys: ["25C", "25L", "07C", "07R"], metar: "EDDF 111620Z 22010KT 9999 SCT032 07/03 Q1017" }
     };
 
-    // 2. AIRCRAFT PERFORMANCE PROFILES
     const AIRCRAFT = {
       A320: { name: "Airbus A320neo", maxPax: 180, maxCargo: 8000, oew: 44300, cruiseKts: 450, burnPerHr: 2400, baseV1: 132, fl: "FL360" },
       B738: { name: "Boeing 737-800", maxPax: 189, maxCargo: 8500, oew: 41413, cruiseKts: 455, burnPerHr: 2550, baseV1: 135, fl: "FL350" },
@@ -259,17 +436,26 @@
       C172: { name: "Cessna 172", maxPax: 3, maxCargo: 120, oew: 767, cruiseKts: 122, burnPerHr: 32, baseV1: 55, fl: "085" }
     };
 
-    // 3. INITIALIZE MAP
-    const map = L.map('map', { zoomControl: false }).setView([48, -20], 3);
-    L.tileLayer('https://{s}about:sanitized{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-      maxZoom: 18
-    }).addTo(map);
-    L.control.zoom({ position: 'bottomright' }).addTo(map);
+    // CONTINENT OUTLINES (Simple Lat/Lon polygons for crisp zero-dependency radar map)
+    const LANDMASSES = [
+      [[-130,50],[-125,60],[-140,60],[-165,65],[-165,55],[-130,50]],
+      [[-125,50],[-65,45],[-80,25],[-95,28],[-105,20],[-115,30],[-125,50]],
+      [[-80,10],[-35,-5],[-55,-50],[-72,-50],[-80,10]],
+      [[-10,36],[0,43],[-5,48],[10,55],[25,60],[30,70],[10,60],[5,52],[-10,36]],
+      [[-15,35],[32,32],[50,12],[40,-35],[18,-35],[10,5],[-17,15],[-15,35]],
+      [[30,70],[170,65],[140,40],[120,22],[100,15],[80,8],[60,25],[35,35],[30,70]],
+      [[115,-20],[150,-15],[152,-38],[115,-34],[115,-20]],
+      [[-55,60],[-20,65],[-40,82],[-65,75],[-55,60]]
+    ];
 
-    let routeLine, depMarker, arrMarker, altLine;
+    let currentPlan = {};
+    let zoom = 1.4;
+    let offsetX = 0;
+    let offsetY = 0;
+    let isDragging = false;
+    let dragStart = { x: 0, y: 0 };
+    let planeAnim = 0;
 
-    // 4. POPULATE DROPDOWNS
     function initDropdowns() {
       const dep = document.getElementById('depSelect');
       const arr = document.getElementById('arrSelect');
@@ -294,12 +480,15 @@
       const arrIcao = document.getElementById('arrSelect').value;
       const depRwy = document.getElementById('depRwy');
       const arrRwy = document.getElementById('arrRwy');
-
       depRwy.innerHTML = "";
       arrRwy.innerHTML = "";
-
       AIRPORTS[depIcao].rwys.forEach(r => depRwy.add(new Option(r, r)));
       AIRPORTS[arrIcao].rwys.forEach(r => arrRwy.add(new Option(r, r)));
+    }
+
+    function onAirportChange() {
+      updateRunways();
+      calculateFlight();
     }
 
     function swapAirports() {
@@ -308,11 +497,9 @@
       const temp = dep.value;
       dep.value = arr.value;
       arr.value = temp;
-      updateRunways();
-      calculateFlight();
+      onAirportChange();
     }
 
-    // 5. GREAT CIRCLE MATH & LIVE PERFORMANCE CALCULATION
     function getDistanceNM(lat1, lon1, lat2, lon2) {
       const R = 3440.065;
       const dLat = (lat2 - lat1) * Math.PI / 180;
@@ -323,15 +510,11 @@
       return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)));
     }
 
-    let currentPlan = {};
-
     function calculateFlight() {
       const depIcao = document.getElementById('depSelect').value;
       const arrIcao = document.getElementById('arrSelect').value;
       const altIcao = document.getElementById('altSelect').value;
       const acCode = document.getElementById('acSelect').value;
-
-      if (document.getElementById('depRwy').options.length === 0) updateRunways();
 
       const dep = AIRPORTS[depIcao];
       const arr = AIRPORTS[arrIcao];
@@ -372,27 +555,141 @@
       document.getElementById('fuelVal').innerText = `${totalFuel.toLocaleString()} kg`;
       document.getElementById('towVal').innerText = `${tow.toLocaleString()} kg`;
 
-      document.getElementById('hudRoute').innerText = `${depIcao} (RWY ${document.getElementById('depRwy').value}) ➔ ${arrIcao} (RWY ${document.getElementById('arrRwy').value})`;
+      document.getElementById('hudRoute').innerText = `${depIcao} (${document.getElementById('depRwy').value}) ➔ ${arrIcao} (${document.getElementById('arrRwy').value})`;
       document.getElementById('hudAlt').innerText = ac.fl;
       document.getElementById('hudMetar').innerText = `METAR: ${dep.metar}`;
 
       currentPlan = { depIcao, arrIcao, altIcao, dep, arr, alt, acCode, ac, dist };
-
-      if (routeLine) map.removeLayer(routeLine);
-      if (altLine) map.removeLayer(altLine);
-      if (depMarker) map.removeLayer(depMarker);
-      if (arrMarker) map.removeLayer(arrMarker);
-
-      depMarker = L.circleMarker([dep.lat, dep.lon], { radius: 7, color: '#38bdf8', fillColor: '#38bdf8', fillOpacity: 1 }).addTo(map).bindPopup(`<b>${depIcao}</b><br>${dep.name}`);
-      arrMarker = L.circleMarker([arr.lat, arr.lon], { radius: 7, color: '#10b981', fillColor: '#10b981', fillOpacity: 1 }).addTo(map).bindPopup(`<b>${arrIcao}</b><br>${arr.name}`);
-
-      routeLine = L.polyline([[dep.lat, dep.lon], [arr.lat, arr.lon]], { color: '#38bdf8', weight: 3 }).addTo(map);
-      altLine = L.polyline([[arr.lat, arr.lon], [alt.lat, alt.lon]], { color: '#f59e0b', weight: 2, dashArray: '6, 8' }).addTo(map);
-
-      map.fitBounds(routeLine.getBounds(), { padding: [70, 70] });
     }
 
-    // 6. REAL MSFS (.PLN) & X-PLANE (.FMS) FILE EXPORTS
+    // INTERACTIVE RADAR MAP RENDERER
+    const canvas = document.getElementById('radarMap');
+    const ctx = canvas.getContext('2d');
+
+    function project(lat, lon, w, h) {
+      const x = ((lon + 180) / 360) * w * zoom + offsetX;
+      const y = ((90 - lat) / 180) * h * zoom + offsetY;
+      return { x, y };
+    }
+
+    function drawMap() {
+      const w = canvas.width = canvas.parentElement.clientWidth;
+      const h = canvas.height = canvas.parentElement.clientHeight;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid lines (Lat/Lon)
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.06)";
+      ctx.lineWidth = 1;
+      for (let lon = -180; lon <= 180; lon += 20) {
+        const p1 = project(85, lon, w, h);
+        const p2 = project(-85, lon, w, h);
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      }
+      for (let lat = -80; lat <= 80; lat += 20) {
+        const p1 = project(lat, -180, w, h);
+        const p2 = project(lat, 180, w, h);
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      }
+
+      // Continents
+      ctx.fillStyle = "#111b2e";
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 1.5;
+      LANDMASSES.forEach(poly => {
+        ctx.beginPath();
+        poly.forEach(([lon, lat], i) => {
+          const p = project(lat, lon, w, h);
+          if (i === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      if (currentPlan.dep && currentPlan.arr) {
+        const pDep = project(currentPlan.dep.lat, currentPlan.dep.lon, w, h);
+        const pArr = project(currentPlan.arr.lat, currentPlan.arr.lon, w, h);
+        const pAlt = project(currentPlan.alt.lat, currentPlan.alt.lon, w, h);
+
+        // Alternate dashed route
+        ctx.save();
+        ctx.setLineDash([6, 6]);
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(pArr.x, pArr.y);
+        ctx.lineTo(pAlt.x, pAlt.y);
+        ctx.stroke();
+        ctx.restore();
+
+        // Main curved airway path
+        const midX = (pDep.x + pArr.x) / 2;
+        const midY = (pDep.y + pArr.y) / 2 - Math.abs(pArr.x - pDep.x) * 0.14;
+
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(pDep.x, pDep.y);
+        ctx.quadraticCurveTo(midX, midY, pArr.x, pArr.y);
+        ctx.stroke();
+
+        // Animated Aircraft Marker along curve
+        planeAnim = (planeAnim + 0.003) % 1;
+        const t = planeAnim;
+        const ax = (1 - t) * (1 - t) * pDep.x + 2 * (1 - t) * t * midX + t * t * pArr.x;
+        const ay = (1 - t) * (1 - t) * pDep.y + 2 * (1 - t) * t * midY + t * t * pArr.y;
+
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.arc(ax, ay, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Draw all Airports
+      Object.keys(AIRPORTS).forEach(icao => {
+        const ap = AIRPORTS[icao];
+        const p = project(ap.lat, ap.lon, w, h);
+        const isDep = icao === currentPlan.depIcao;
+        const isArr = icao === currentPlan.arrIcao;
+
+        ctx.fillStyle = isDep ? "#38bdf8" : isArr ? "#10b981" : "#64748b";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, isDep || isArr ? 6 : 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = "bold 11px monospace";
+        ctx.fillStyle = isDep || isArr ? "#ffffff" : "#94a3b8";
+        ctx.fillText(icao, p.x + 9, p.y + 4);
+      });
+
+      requestAnimationFrame(drawMap);
+    }
+
+    // Center view nicely on North Atlantic initially
+    window.addEventListener('load', () => {
+      offsetX = -canvas.parentElement.clientWidth * 0.12;
+      offsetY = -canvas.parentElement.clientHeight * 0.08;
+    });
+
+    canvas.addEventListener('mousedown', e => {
+      isDragging = true;
+      dragStart = { x: e.clientX - offsetX, y: e.clientY - offsetY };
+    });
+    window.addEventListener('mouseup', () => isDragging = false);
+    window.addEventListener('mousemove', e => {
+      if (!isDragging) return;
+      offsetX = e.clientX - dragStart.x;
+      offsetY = e.clientY - dragStart.y;
+    });
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.15 : 0.87;
+      zoom = Math.min(Math.max(zoom * factor, 0.9), 6);
+    });
+
+    // EXPORT FILES
     function downloadFile(filename, content) {
       const blob = new Blob([content], { type: 'text/plain' });
       const a = document.createElement('a');
@@ -426,11 +723,9 @@
       downloadFile(`${depIcao}_${arrIcao}.fms`, fms);
     }
 
-    // 7. SIGN UP / LOGIN LOGIC
+    // AUTH MODAL
     function toggleAuthModal() {
-      const modal = document.getElementById('authModal');
-      modal.classList.toggle('hidden');
-      modal.classList.toggle('flex');
+      document.getElementById('authModal').classList.toggle('open');
     }
 
     function handleSignUp(e) {
@@ -443,16 +738,16 @@
 
     function applyPilotProfile(callsign) {
       document.getElementById('pilotBadge').innerText = `CALLSIGN: ${callsign}`;
-      document.getElementById('authBtn').innerText = `👨‍✈️ ${callsign}`;
-      document.getElementById('authBtn').classList.replace('bg-sky-500', 'bg-emerald-500');
+      const btn = document.getElementById('authBtn');
+      btn.innerText = `👨‍✈️ ${callsign}`;
+      btn.classList.add('btn-logged-in');
     }
 
     const savedPilot = localStorage.getItem('skyroute_callsign');
     if (savedPilot) applyPilotProfile(savedPilot);
 
-    document.getElementById('depSelect').addEventListener('change', updateRunways);
-    document.getElementById('arrSelect').addEventListener('change', updateRunways);
     initDropdowns();
+    drawMap();
   </script>
 </body>
 </html>
