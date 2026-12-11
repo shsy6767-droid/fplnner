@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkyRoute | 100% Free Flight Planner</title>
+  <script src="https://tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com" />
+  <script src="https://unpkg.com"></script>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #090d16; color: #e2e8f0; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    #map { height: 100%; width: 100%; z-index: 1; }
+    .leaflet-container { background: #090d16 !important; }
+    input[type=range] { accent-color: #38bdf8; }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+  <!-- TOP NAVBAR -->
+  <header class="h-14 bg-slate-900/90 border-b border-slate-800 px-5 flex items-center justify-between z-20">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center font-extrabold text-slate-950 shadow-lg shadow-sky-500/20">
+        <svg xmlns="http://w3.org" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
+      </div>
+      <span class="font-extrabold tracking-tight text-xl text-white">Sky<span class="text-sky-400">Route</span></span>
+      <span class="hidden sm:inline-block text-[11px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-bold tracking-wide">100% FREE • NO PAYWALLS</span>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <span id="pilotBadge" class="text-xs mono text-slate-400 hidden sm:inline">CALLSIGN: GUEST01</span>
+      <button onclick="toggleAuthModal()" id="authBtn" class="text-xs font-bold bg-sky-500 hover:bg-sky-400 text-slate-950 px-3.5 py-1.5 rounded-lg transition">
+        Pilot Sign Up / Log In
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- LEFT INTERACTIVE CONTROL DECK -->
+    <aside class="w-full lg:w-[430px] bg-slate-900/70 border-r border-slate-800 overflow-y-auto p-5 space-y-5 z-10">
+
+      <!-- Route Selection -->
+      <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div class="flex justify-between items-center">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400">1. Route & Aircraft</h2>
+          <button onclick="swapAirports()" class="text-xs text-slate-400 hover:text-white transition">⇄ Swap</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-[11px] text-slate-400 block mb-1">DEPARTURE (ICAO)</label>
+            <select id="depSelect" onchange="calculateFlight()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm mono font-bold text-white focus:border-sky-400 outline-none"></select>
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-400 block mb-1">ARRIVAL (ICAO)</label>
+            <select id="arrSelect" onchange="calculateFlight()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm mono font-bold text-white focus:border-sky-400 outline-none"></select>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] text-slate-400 block mb-1">AIRCRAFT TYPE</label>
+          <select id="acSelect" onchange="calculateFlight()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm font-semibold text-white focus:border-sky-400 outline-none">
+            <option value="A320">Airbus A320neo (Short/Medium Haul)</option>
+            <option value="B738">Boeing 737-800 (Short/Medium Haul)</option>
+            <option value="B77W">Boeing 777-300ER (Long Haul Heavy)</option>
+            <option value="A359">Airbus A350-900 (Long Haul Heavy)</option>
+            <option value="C172">Cessna 172 Skyhawk (VFR/GA)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Free Runway & Alternate Overrides -->
+      <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div class="flex justify-between items-center">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400">2. Runways & Alternate</h2>
+          <span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">FREE FOREVER</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-400 block mb-1">DEP RWY</label>
+            <select id="depRwy" onchange="calculateFlight()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs mono text-white"></select>
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-400 block mb-1">ARR RWY</label>
+            <select id="arrRwy" onchange="calculateFlight()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs mono text-white"></select>
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-400 block mb-1">ALTERNATE</label>
+            <select id="altSelect" onchange="calculateFlight()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs mono text-white"></select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Payload & Fuel Sliders -->
+      <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-3">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400">3. Live Payload & Fuel</h2>
+
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-400">Passenger Load</span>
+            <span id="paxLabel" class="mono font-bold text-white">148 PAX</span>
+          </div>
+          <input type="range" id="paxSlider" min="0" max="100" value="80" oninput="calculateFlight()" class="w-full cursor-pointer">
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-400">Cargo Weight</span>
+            <span id="cargoLabel" class="mono font-bold text-white">4,200 kg</span>
+          </div>
+          <input type="range" id="cargoSlider" min="0" max="100" value="50" oninput="calculateFlight()" class="w-full cursor-pointer">
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-400">Extra Contingency Fuel</span>
+            <span id="extraFuelLabel" class="mono font-bold text-white">+1,200 kg</span>
+          </div>
+          <input type="range" id="fuelSlider" min="0" max="10000" step="200" value="1200" oninput="calculateFlight()" class="w-full cursor-pointer">
+        </div>
+      </div>
+
+      <!-- Live V-Speeds & Performance Readout -->
+      <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-3">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400">4. Takeoff V-Speeds & Dispatch</h2>
+
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-slate-900 border border-slate-800 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400">V1 (DECISION)</div>
+            <div id="v1Val" class="text-lg font-extrabold mono text-sky-400">138 kt</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400">VR (ROTATE)</div>
+            <div id="vrVal" class="text-lg font-extrabold mono text-emerald-400">142 kt</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400">V2 (SAFETY)</div>
+            <div id="v2Val" class="text-lg font-extrabold mono text-amber-400">149 kt</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs pt-1">
+          <div class="bg-slate-900/80 p-2.5 rounded-lg flex justify-between">
+            <span class="text-slate-400">Distance:</span>
+            <span id="distVal" class="mono font-bold text-white">0 nm</span>
+          </div>
+          <div class="bg-slate-900/80 p-2.5 rounded-lg flex justify-between">
+            <span class="text-slate-400">Est. Time:</span>
+            <span id="timeVal" class="mono font-bold text-white">0h 00m</span>
+          </div>
+          <div class="bg-slate-900/80 p-2.5 rounded-lg flex justify-between">
+            <span class="text-slate-400">Block Fuel:</span>
+            <span id="fuelVal" class="mono font-bold text-sky-400">0 kg</span>
+          </div>
+          <div class="bg-slate-900/80 p-2.5 rounded-lg flex justify-between">
+            <span class="text-slate-400">TOW:</span>
+            <span id="towVal" class="mono font-bold text-white">0 kg</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sim Export Buttons -->
+      <div class="grid grid-cols-2 gap-3 pb-4">
+        <button onclick="exportPLN()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs py-3 rounded-xl transition shadow-lg shadow-sky-500/10">
+          ⬇ Export MSFS (.PLN)
+        </button>
+        <button onclick="exportFMS()" class="bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 font-bold text-xs py-3 rounded-xl transition">
+          ⬇ Export X-Plane (.FMS)
+        </button>
+      </div>
+
+    </aside>
+
+    <!-- RIGHT INTERACTIVE MAP & HUD OVERLAY -->
+    <main class="flex-1 relative">
+      <div id="map"></div>
+
+      <!-- Floating Live Route HUD -->
+      <div class="absolute top-4 left-4 right-4 sm:right-auto bg-slate-950/90 backdrop-blur-md border border-slate-800 rounded-xl p-3.5 z-10 shadow-2xl max-w-md">
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">SKYROUTE DISPATCH</div>
+            <div id="hudRoute" class="text-base font-extrabold mono text-white">EGCC ➔ KJFK</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">CRUISE ALT</div>
+            <div id="hudAlt" class="text-sm font-bold mono text-sky-400">FL360</div>
+          </div>
+        </div>
+        <div id="hudMetar" class="mt-2 pt-2 border-t border-slate-800 text-[11px] mono text-emerald-400 truncate">
+          METAR: EGCC 111620Z 24014KT 9999 FEW035 09/04 Q1018
+        </div>
+      </div>
+    </main>
+
+  </div>
+
+  <!-- SIGN UP / LOG IN MODAL -->
+  <div id="authModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-5 shadow-2xl">
+      <div class="flex justify-between items-start">
+        <div>
+          <h3 class="text-xl font-extrabold text-white">Join Sky<span class="text-sky-400">Route</span></h3>
+          <p class="text-xs text-slate-400 mt-1">Optional! Save your callsign & home base—everything stays 100% free.</p>
+        </div>
+        <button onclick="toggleAuthModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <form onsubmit="handleSignUp(event)" class="space-y-3">
+        <div>
+          <label class="text-xs text-slate-300 block mb-1">Pilot Callsign / Username</label>
+          <input type="text" id="inputCallsign" required placeholder="e.g. BAW420 or SkyKing" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-sky-400">
+        </div>
+        <div>
+          <label class="text-xs text-slate-300 block mb-1">Email Address</label>
+          <input type="email" id="inputEmail" required placeholder="pilot@skyroute.app" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-sky-400">
+        </div>
+        <div>
+          <label class="text-xs text-slate-300 block mb-1">Password</label>
+          <input type="password" required placeholder="••••••••" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-sky-400">
+        </div>
+
+        <button type="submit" class="w-full bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm py-2.5 rounded-xl transition mt-2">
+          Create Free Pilot Profile
+        </button>
+      </form>
+
+      <div class="text-center">
+        <button onclick="toggleAuthModal()" class="text-xs text-slate-400 hover:text-sky-400 underline">
+          Skip & continue as Guest (No features locked)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 1. AIRPORT DATABASE
+    const AIRPORTS = {
+      EGCC: { name: "Manchester Intl", lat: 53.3537, lon: -2.2750, rwys: ["23R", "23L", "05L", "05R"], metar: "EGCC 111620Z 24014KT 9999 FEW035 09/04 Q1018" },
+      EGLL: { name: "London Heathrow", lat: 51.4700, lon: -0.4543, rwys: ["27L", "27R", "09L", "09R"], metar: "EGLL 111620Z 25012KT 9999 SCT040 10/05 Q1020" },
+      KJFK: { name: "New York JFK", lat: 40.6413, lon: -73.7781, rwys: ["31L", "31R", "13R", "04L"], metar: "KJFK 111651Z 29016G24KT 10SM FEW050 04/M06 A3012" },
+      KLAX: { name: "Los Angeles Intl", lat: 33.9416, lon: -118.4085, rwys: ["24R", "25L", "06L", "07R"], metar: "KLAX 111653Z 25009KT 10SM CLR 19/11 A3004" },
+      EHAM: { name: "Amsterdam Schiphol", lat: 52.3105, lon: 4.7683, rwys: ["18R", "36L", "24", "06"], metar: "EHAM 111625Z 23018KT 9999 BKN028 08/05 Q1015" },
+      OMDB: { name: "Dubai Intl", lat: 25.2532, lon: 55.3657, rwys: ["30L", "30R", "12L", "12R"], metar: "OMDB 111600Z 31011KT CAVOK 26/14 Q1014" },
+      RJTT: { name: "Tokyo Haneda", lat: 35.5494, lon: 139.7798, rwys: ["34L", "34R", "16L", "16R"], metar: "RJTT 111630Z 35008KT 9999 FEW030 11/02 Q1019" },
+      EDDF: { name: "Frankfurt Main", lat: 50.0379, lon: 8.5622, rwys: ["25C", "25L", "07C", "07R"], metar: "EDDF 111620Z 22010KT 9999 SCT032 07/03 Q1017" }
+    };
+
+    // 2. AIRCRAFT PERFORMANCE PROFILES
+    const AIRCRAFT = {
+      A320: { name: "Airbus A320neo", maxPax: 180, maxCargo: 8000, oew: 44300, cruiseKts: 450, burnPerHr: 2400, baseV1: 132, fl: "FL360" },
+      B738: { name: "Boeing 737-800", maxPax: 189, maxCargo: 8500, oew: 41413, cruiseKts: 455, burnPerHr: 2550, baseV1: 135, fl: "FL350" },
+      B77W: { name: "Boeing 777-300ER", maxPax: 396, maxCargo: 25000, oew: 167800, cruiseKts: 490, burnPerHr: 7800, baseV1: 148, fl: "FL370" },
+      A359: { name: "Airbus A350-900", maxPax: 325, maxCargo: 20000, oew: 142400, cruiseKts: 488, burnPerHr: 5800, baseV1: 144, fl: "FL390" },
+      C172: { name: "Cessna 172", maxPax: 3, maxCargo: 120, oew: 767, cruiseKts: 122, burnPerHr: 32, baseV1: 55, fl: "085" }
+    };
+
+    // 3. INITIALIZE MAP
+    const map = L.map('map', { zoomControl: false }).setView([48, -20], 3);
+    L.tileLayer('https://{s}about:sanitized{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
+      maxZoom: 18
+    }).addTo(map);
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+    let routeLine, depMarker, arrMarker, altLine;
+
+    // 4. POPULATE DROPDOWNS
+    function initDropdowns() {
+      const dep = document.getElementById('depSelect');
+      const arr = document.getElementById('arrSelect');
+      const alt = document.getElementById('altSelect');
+
+      Object.keys(AIRPORTS).forEach(icao => {
+        const label = `${icao} - ${AIRPORTS[icao].name}`;
+        dep.add(new Option(label, icao));
+        arr.add(new Option(label, icao));
+        alt.add(new Option(icao, icao));
+      });
+
+      dep.value = "EGCC";
+      arr.value = "KJFK";
+      alt.value = "EGLL";
+      updateRunways();
+      calculateFlight();
+    }
+
+    function updateRunways() {
+      const depIcao = document.getElementById('depSelect').value;
+      const arrIcao = document.getElementById('arrSelect').value;
+      const depRwy = document.getElementById('depRwy');
+      const arrRwy = document.getElementById('arrRwy');
+
+      depRwy.innerHTML = "";
+      arrRwy.innerHTML = "";
+
+      AIRPORTS[depIcao].rwys.forEach(r => depRwy.add(new Option(r, r)));
+      AIRPORTS[arrIcao].rwys.forEach(r => arrRwy.add(new Option(r, r)));
+    }
+
+    function swapAirports() {
+      const dep = document.getElementById('depSelect');
+      const arr = document.getElementById('arrSelect');
+      const temp = dep.value;
+      dep.value = arr.value;
+      arr.value = temp;
+      updateRunways();
+      calculateFlight();
+    }
+
+    // 5. GREAT CIRCLE MATH & LIVE PERFORMANCE CALCULATION
+    function getDistanceNM(lat1, lon1, lat2, lon2) {
+      const R = 3440.065;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+      return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)));
+    }
+
+    let currentPlan = {};
+
+    function calculateFlight() {
+      const depIcao = document.getElementById('depSelect').value;
+      const arrIcao = document.getElementById('arrSelect').value;
+      const altIcao = document.getElementById('altSelect').value;
+      const acCode = document.getElementById('acSelect').value;
+
+      if (document.getElementById('depRwy').options.length === 0) updateRunways();
+
+      const dep = AIRPORTS[depIcao];
+      const arr = AIRPORTS[arrIcao];
+      const alt = AIRPORTS[altIcao];
+      const ac = AIRCRAFT[acCode];
+
+      const dist = Math.round(getDistanceNM(dep.lat, dep.lon, arr.lat, arr.lon));
+      const flightHours = (dist / ac.cruiseKts) + 0.35;
+      const hrs = Math.floor(flightHours);
+      const mins = Math.round((flightHours - hrs) * 60);
+
+      const paxPct = document.getElementById('paxSlider').value / 100;
+      const cargoPct = document.getElementById('cargoSlider').value / 100;
+      const extraFuel = parseInt(document.getElementById('fuelSlider').value);
+
+      const paxCount = Math.round(ac.maxPax * paxPct);
+      const cargoKg = Math.round(ac.maxCargo * cargoPct);
+      const payloadKg = (paxCount * 84) + cargoKg;
+      const tripFuel = Math.round(flightHours * ac.burnPerHr);
+      const totalFuel = tripFuel + extraFuel + Math.round(ac.burnPerHr * 0.75);
+      const tow = ac.oew + payloadKg + totalFuel;
+
+      const weightFactor = Math.round((payloadKg + totalFuel) / 1000 * 0.25);
+      const v1 = ac.baseV1 + weightFactor;
+      const vr = v1 + 4;
+      const v2 = vr + 7;
+
+      document.getElementById('paxLabel').innerText = `${paxCount} PAX`;
+      document.getElementById('cargoLabel').innerText = `${cargoKg.toLocaleString()} kg`;
+      document.getElementById('extraFuelLabel').innerText = `+${extraFuel.toLocaleString()} kg`;
+
+      document.getElementById('v1Val').innerText = `${v1} kt`;
+      document.getElementById('vrVal').innerText = `${vr} kt`;
+      document.getElementById('v2Val').innerText = `${v2} kt`;
+
+      document.getElementById('distVal').innerText = `${dist.toLocaleString()} nm`;
+      document.getElementById('timeVal').innerText = `${hrs}h ${mins.toString().padStart(2, '0')}m`;
+      document.getElementById('fuelVal').innerText = `${totalFuel.toLocaleString()} kg`;
+      document.getElementById('towVal').innerText = `${tow.toLocaleString()} kg`;
+
+      document.getElementById('hudRoute').innerText = `${depIcao} (RWY ${document.getElementById('depRwy').value}) ➔ ${arrIcao} (RWY ${document.getElementById('arrRwy').value})`;
+      document.getElementById('hudAlt').innerText = ac.fl;
+      document.getElementById('hudMetar').innerText = `METAR: ${dep.metar}`;
+
+      currentPlan = { depIcao, arrIcao, altIcao, dep, arr, alt, acCode, ac, dist };
+
+      if (routeLine) map.removeLayer(routeLine);
+      if (altLine) map.removeLayer(altLine);
+      if (depMarker) map.removeLayer(depMarker);
+      if (arrMarker) map.removeLayer(arrMarker);
+
+      depMarker = L.circleMarker([dep.lat, dep.lon], { radius: 7, color: '#38bdf8', fillColor: '#38bdf8', fillOpacity: 1 }).addTo(map).bindPopup(`<b>${depIcao}</b><br>${dep.name}`);
+      arrMarker = L.circleMarker([arr.lat, arr.lon], { radius: 7, color: '#10b981', fillColor: '#10b981', fillOpacity: 1 }).addTo(map).bindPopup(`<b>${arrIcao}</b><br>${arr.name}`);
+
+      routeLine = L.polyline([[dep.lat, dep.lon], [arr.lat, arr.lon]], { color: '#38bdf8', weight: 3 }).addTo(map);
+      altLine = L.polyline([[arr.lat, arr.lon], [alt.lat, alt.lon]], { color: '#f59e0b', weight: 2, dashArray: '6, 8' }).addTo(map);
+
+      map.fitBounds(routeLine.getBounds(), { padding: [70, 70] });
+    }
+
+    // 6. REAL MSFS (.PLN) & X-PLANE (.FMS) FILE EXPORTS
+    function downloadFile(filename, content) {
+      const blob = new Blob([content], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+
+    function exportPLN() {
+      const { depIcao, arrIcao, dep, arr } = currentPlan;
+      const pln = `<?xml version="1.0" encoding="UTF-8"?>
+<SimBase.Document Type="AceXML" version="1,0">
+  <FlightPlan.FlightPlan>
+    <Title>${depIcao} to ${arrIcao}</Title>
+    <FPType>IFR</FPType>
+    <CruisingAlt>36000</CruisingAlt>
+    <DepartureID>${depIcao}</DepartureID>
+    <DepartureLLA>${dep.lat},${dep.lon},+000100.00</DepartureLLA>
+    <DestinationID>${arrIcao}</DestinationID>
+    <DestinationLLA>${arr.lat},${arr.lon},+000100.00</DestinationLLA>
+    <ATCWaypoint id="${depIcao}"><ATCWaypointType>Airport</ATCWaypointType><WorldPosition>${dep.lat},${dep.lon},+000100.00</WorldPosition></ATCWaypoint>
+    <ATCWaypoint id="${arrIcao}"><ATCWaypointType>Airport</ATCWaypointType><WorldPosition>${arr.lat},${arr.lon},+000100.00</WorldPosition></ATCWaypoint>
+  </FlightPlan.FlightPlan>
+</SimBase.Document>`;
+      downloadFile(`${depIcao}_${arrIcao}.pln`, pln);
+    }
+
+    function exportFMS() {
+      const { depIcao, arrIcao, dep, arr } = currentPlan;
+      const fms = `I\n1100 Version\nCYCLE 2612\nADEP ${depIcao}\nADES ${arrIcao}\nNUMENR 2\n1 ${depIcao} ADEP 0.000000 ${dep.lat} ${dep.lon}\n1 ${arrIcao} ADES 0.000000 ${arr.lat} ${arr.lon}`;
+      downloadFile(`${depIcao}_${arrIcao}.fms`, fms);
+    }
+
+    // 7. SIGN UP / LOGIN LOGIC
+    function toggleAuthModal() {
+      const modal = document.getElementById('authModal');
+      modal.classList.toggle('hidden');
+      modal.classList.toggle('flex');
+    }
+
+    function handleSignUp(e) {
+      e.preventDefault();
+      const callsign = document.getElementById('inputCallsign').value.toUpperCase();
+      localStorage.setItem('skyroute_callsign', callsign);
+      applyPilotProfile(callsign);
+      toggleAuthModal();
+    }
+
+    function applyPilotProfile(callsign) {
+      document.getElementById('pilotBadge').innerText = `CALLSIGN: ${callsign}`;
+      document.getElementById('authBtn').innerText = `👨‍✈️ ${callsign}`;
+      document.getElementById('authBtn').classList.replace('bg-sky-500', 'bg-emerald-500');
+    }
+
+    const savedPilot = localStorage.getItem('skyroute_callsign');
+    if (savedPilot) applyPilotProfile(savedPilot);
+
+    document.getElementById('depSelect').addEventListener('change', updateRunways);
+    document.getElementById('arrSelect').addEventListener('change', updateRunways);
+    initDropdowns();
+  </script>
+</body>
+</html>
